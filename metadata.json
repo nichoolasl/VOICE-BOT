@@ -1,0 +1,5 @@
+{
+  "name": "Maya - Nicholas's Assistant",
+  "description": "A deep Jamaican-accented voice assistant for Nicholas Loubser, built with Gemini Live API.",
+  "requestFramePermissions": ["microphone"]
+}

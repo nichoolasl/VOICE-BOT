@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Anton", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --color-festival-orange: #FF6321;
+  --color-festival-yellow: #FFD700;
+  --color-festival-green: #00FF00;
+  --color-festival-black: #1A1A1A;
+}
+
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;700&display=swap');
+
+body {
+  @apply bg-festival-orange text-festival-black font-body overflow-hidden;
+}
+
+.festival-grid {
+  background-image: radial-gradient(circle at 2px 2px, rgba(0,0,0,0.1) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  display: flex;
+  animation: marquee 20s linear infinite;
+}
+
