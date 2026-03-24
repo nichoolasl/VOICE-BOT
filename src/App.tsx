@@ -19,6 +19,7 @@ export default function App() {
   const [transcript, setTranscript] = useState<string>("");
   const [mayaSpeaking, setMayaSpeaking] = useState(false);
   const [volume, setVolume] = useState(0);
+  const [hasApiKey, setHasApiKey] = useState(true);
 
   const audioContextRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -27,6 +28,25 @@ export default function App() {
   const audioQueueRef = useRef<Int16Array[]>([]);
   const isPlayingRef = useRef(false);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const nextStartTimeRef = useRef<number>(0);
+
+  useEffect(() => {
+    // Check if API key is selected on mount
+    const checkKey = async () => {
+      if (window.aistudio?.hasSelectedApiKey) {
+        const selected = await window.aistudio.hasSelectedApiKey();
+        setHasApiKey(selected || !!process.env.GEMINI_API_KEY);
+      }
+    };
+    checkKey();
+  }, []);
+
+  const handleOpenKeySelector = async () => {
+    if (window.aistudio?.openSelectKey) {
+      await window.aistudio.openSelectKey();
+      setHasApiKey(true);
+    }
+  };
 
   // Initialize Audio Context
   const initAudio = async () => {
@@ -38,14 +58,22 @@ export default function App() {
     }
   };
 
-  // Play PCM audio chunks
+  // Play PCM audio chunks with smooth scheduling
   const playNextInQueue = useCallback(async () => {
-    if (isPlayingRef.current || audioQueueRef.current.length === 0 || !audioContextRef.current) return;
+    if (!audioContextRef.current || audioQueueRef.current.length === 0) {
+      if (audioQueueRef.current.length === 0 && isPlayingRef.current) {
+        // Check if we should stop the speaking animation
+        setTimeout(() => {
+          if (audioQueueRef.current.length === 0) setMayaSpeaking(false);
+        }, 200);
+      }
+      return;
+    }
 
-    isPlayingRef.current = true;
     setMayaSpeaking(true);
-    const chunk = audioQueueRef.current.shift()!;
+    isPlayingRef.current = true;
     
+    const chunk = audioQueueRef.current.shift()!;
     const audioBuffer = audioContextRef.current.createBuffer(1, chunk.length, 16000);
     const channelData = audioBuffer.getChannelData(0);
     for (let i = 0; i < chunk.length; i++) {
@@ -55,14 +83,23 @@ export default function App() {
     const source = audioContextRef.current.createBufferSource();
     source.buffer = audioBuffer;
     source.connect(audioContextRef.current.destination);
+
+    // Schedule playback for gapless sound
+    const currentTime = audioContextRef.current.currentTime;
+    if (nextStartTimeRef.current < currentTime) {
+      nextStartTimeRef.current = currentTime + 0.05; 
+    }
+
+    source.start(nextStartTimeRef.current);
+    nextStartTimeRef.current += audioBuffer.duration;
+
     source.onended = () => {
-      isPlayingRef.current = false;
       if (audioQueueRef.current.length === 0) {
+        isPlayingRef.current = false;
         setMayaSpeaking(false);
       }
       playNextInQueue();
     };
-    source.start();
   }, []);
 
   const stopSession = useCallback(() => {
@@ -70,6 +107,7 @@ export default function App() {
     setStatus('idle');
     setMayaSpeaking(false);
     setVolume(0);
+    nextStartTimeRef.current = 0;
     
     if (processorRef.current) {
       processorRef.current.disconnect();
@@ -248,14 +286,22 @@ export default function App() {
           </div>
 
           <div className="flex flex-col items-center gap-4 w-full">
-            <div className="flex items-center gap-6">
+            <div className="flex flex-wrap justify-center items-center gap-6">
               {status === 'idle' || status === 'error' ? (
-                <button
-                  onClick={startSession}
-                  className="bg-festival-green text-festival-black font-display text-4xl px-12 py-6 border-4 border-festival-black shadow-[8px_8px_0px_0px_rgba(26,26,26,1)] hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all uppercase"
-                >
-                  START VIBING
-                </button>
+                <>
+                  <button
+                    onClick={startSession}
+                    className="bg-festival-green text-festival-black font-display text-4xl px-12 py-6 border-4 border-festival-black shadow-[8px_8px_0px_0px_rgba(26,26,26,1)] hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all uppercase"
+                  >
+                    START VIBING
+                  </button>
+                  <button
+                    onClick={handleOpenKeySelector}
+                    className="bg-festival-yellow text-festival-black font-display text-2xl px-6 py-4 border-4 border-festival-black shadow-[4px_4px_0px_0px_rgba(26,26,26,1)] hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all uppercase"
+                  >
+                    SET API KEY
+                  </button>
+                </>
               ) : (
                 <>
                   <button
